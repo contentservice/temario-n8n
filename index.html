@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agentes virtuales con n8n</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #161618;
+    --surface2: #1e1e21;
+    --border: #2a2a2e;
+    --orange: #ff6b35;
+    --orange-dim: rgba(255,107,53,0.12);
+    --orange-glow: rgba(255,107,53,0.35);
+    --text: #e8e8ec;
+    --muted: #888;
+    --accent-blue: #4fc3f7;
+    --radius: 10px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    padding: 56px 40px 48px;
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+  header::before {
+    content:'';
+    position:absolute; inset:0;
+    background: radial-gradient(ellipse 60% 80% at 10% 50%, rgba(255,107,53,0.07) 0%, transparent 70%),
+                radial-gradient(ellipse 40% 60% at 90% 20%, rgba(79,195,247,0.05) 0%, transparent 70%);
+    pointer-events:none;
+  }
+  .header-grid {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 24px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--orange);
+    background: var(--orange-dim);
+    border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 4px;
+    padding: 4px 10px;
+    margin-bottom: 16px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .badge-dot { width:6px; height:6px; background:var(--orange); border-radius:50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  h1 span { color: var(--orange); }
+
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .pill {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    padding: 5px 14px;
+  }
+  .stat-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .stat { text-align:right; }
+  .stat-num {
+    font-size: 40px;
+    font-weight: 800;
+    color: var(--orange);
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  .stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* ── NAV TABS ── */
+  .tabs-wrapper {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 40px;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 20px 0 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .tab {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 10px 20px;
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-bottom: none;
+    background: transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+    position: relative;
+    bottom: -1px;
+  }
+  .tab:hover { color: var(--text); background: var(--surface); }
+  .tab.active {
+    color: var(--orange);
+    background: var(--surface);
+    border-color: var(--border);
+    border-bottom-color: var(--surface);
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 40px 80px;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── SECTION HEADER ── */
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-label::after {
+    content:''; flex:1; height:1px; background:var(--border);
+  }
+
+  /* ── INTRO CARD ── */
+  .intro-card {
+    background: linear-gradient(135deg, var(--surface) 0%, #1a1a1e 100%);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--orange);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .intro-icon {
+    font-size: 32px;
+    flex-shrink: 0;
+  }
+  .intro-card h2 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .intro-card p { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+  /* ── TEMA CARD ── */
+  .tema-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .tema-card:hover { border-color: rgba(255,107,53,0.3); }
+  .tema-card.open { border-color: rgba(255,107,53,0.4); }
+
+  .tema-header {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 22px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .tema-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--orange);
+    background: var(--orange-dim);
+    border: 1px solid rgba(255,107,53,0.2);
+    border-radius: 5px;
+    padding: 3px 9px;
+    white-space: nowrap;
+  }
+  .tema-title { font-size: 15px; font-weight: 700; }
+  .tema-duration {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .tema-arrow {
+    width: 20px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted);
+    transition: transform 0.25s;
+    flex-shrink: 0;
+  }
+  .tema-card.open .tema-arrow { transform: rotate(180deg); color: var(--orange); }
+
+  /* ── OBJETIVO ── */
+  .objetivo-strip {
+    margin: 0 22px;
+    padding: 14px 16px;
+    background: rgba(79,195,247,0.05);
+    border: 1px solid rgba(79,195,247,0.12);
+    border-radius: 7px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 13px;
+    color: #a0c4d8;
+    line-height: 1.6;
+  }
+  .objetivo-strip .obj-icon { flex-shrink:0; margin-top:1px; opacity:0.6; font-size:14px; }
+
+  /* ── DIVISION GROUP ── */
+  .body-content {
+    padding: 16px 22px 22px;
+  }
+  .division-group {
+    margin-bottom: 14px;
+  }
+  .division-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .division-title::before {
+    content:'';
+    display:inline-block;
+    width:3px; height:10px;
+    background: var(--orange);
+    border-radius:2px;
+  }
+
+  /* ── SUBTEMAS ── */
+  .subtemas-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .subtema {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 13.5px;
+    color: #c0c0c8;
+    line-height: 1.4;
+    transition: background 0.15s, color 0.15s;
+    cursor: default;
+  }
+  .subtema:hover {
+    background: var(--surface2);
+    color: var(--text);
+  }
+  .subtema::before {
+    content:'▸';
+    color: var(--orange);
+    opacity: 0.5;
+    font-size: 10px;
+    margin-top: 3px;
+    flex-shrink: 0;
+    transition: opacity 0.15s;
+  }
+  .subtema:hover::before { opacity: 1; }
+
+  /* ── COLLAPSE ANIMATION ── */
+  .tema-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.3s cubic-bezier(0.4,0,0.2,1);
+  }
+  .tema-body-inner { overflow: hidden; }
+  .tema-card.open .tema-body { grid-template-rows: 1fr; }
+
+  /* ── PROYECTOS ── */
+  .project-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    padding: 0 22px 22px;
+  }
+  .project-card {
+    background: linear-gradient(135deg, #1a1a1e, #16161a);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .project-card::before {
+    content:'';
+    position:absolute; top:0; left:0; right:0;
+    height:2px;
+    background: linear-gradient(90deg, var(--orange), #ff9a6c);
+  }
+  .project-card h4 { font-size:14px; font-weight:700; margin-bottom:8px; }
+  .project-card p { font-size:12px; color:var(--muted); line-height:1.5; }
+  .project-num {
+    position:absolute; top:18px; right:18px;
+    font-family:'Space Mono', monospace;
+    font-size:28px; font-weight:700;
+    color:rgba(255,107,53,0.08);
+    line-height:1;
+  }
+
+  /* ── OVERVIEW MODULE ── */
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+  .ov-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .ov-card:hover {
+    border-color: rgba(255,107,53,0.4);
+    transform: translateY(-2px);
+  }
+  .ov-mod { font-family:'Space Mono', monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:var(--orange); margin-bottom:6px; }
+  .ov-title { font-size:13px; font-weight:700; line-height:1.3; color:var(--text); margin-bottom:8px; }
+  .ov-meta { display:flex; justify-content:space-between; }
+  .ov-dur { font-family:'Space Mono', monospace; font-size:11px; color:var(--muted); }
+  .ov-count { font-family:'Space Mono', monospace; font-size:11px; color:var(--muted); }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+  ::-webkit-scrollbar-thumb:hover { background:var(--orange); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 640px) {
+    header { padding: 32px 20px 28px; }
+    .header-grid { grid-template-columns: 1fr; }
+    .stat-block { align-items: flex-start; }
+    .main, .tabs-wrapper { padding-left: 16px; padding-right: 16px; }
+    .tema-header { grid-template-columns: auto 1fr auto; }
+    .tema-duration { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="header-grid">
+    <div>
+      <div class="badge"><span class="badge-dot"></span> Curso Online</div>
+      <h1>Agentes virtuales<br>con <span>n8n</span></h1>
+      <div class="meta-pills">
+        <span class="pill">☉ 2 Módulos</span>
+        <span class="pill">⚡ Nivel introductorio–intermedio</span>
+        <span class="pill">☁ n8n Cloud Free</span>
+      </div>
+    </div>
+    <div class="stat-block">
+      <div class="stat">
+        <div class="stat-num">123</div>
+        <div class="stat-label">subtemas</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ══ TABS ══ -->
+<div class="tabs-wrapper">
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('intro')">Objetivo del curso</div>
+    <div class="tab" onclick="showTab('mod1')">Módulo 1</div>
+    <div class="tab" onclick="showTab('mod2')">Módulo 2</div>
+  </div>
+</div>
+
+<!-- ══ CONTENT ══ -->
+<div class="main">
+
+
+  <!-- OBJETIVO DEL CURSO -->
+  <div class="panel active" id="tab-intro">
+    <div class="section-label">Objetivo del curso</div>
+    <div class="intro-card">
+      <div class="intro-icon">🎯</div>
+      <div>
+        <h2>¿Qué lograrás al finalizar?</h2>
+        <p>A través de este curso, el alumno desarrollará la capacidad de construir flujos de automatización integrales desde sus cimientos, dominando la lógica técnica del modelo Trigger → Cerebro → Acción para resolver desafíos reales tanto en el ámbito educativo como empresarial. Partiendo de los fundamentos de n8n, el estudiante evolucionará desde la configuración de disparadores y la transformación de datos hasta la creación de agentes avanzados de Inteligencia Artificial capaces de mantener conversaciones inteligentes en canales como WhatsApp o Telegram. Al integrar herramientas clave como Monday, hojas de cálculo y correo electrónico, y aprender a depurar errores con autonomía, el alumno culminará su formación diseñando proyectos finales funcionales que demuestran un criterio técnico sólido y la independencia necesaria para implementar soluciones automatizadas bajo las mejores prácticas de la industria.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MÓDULO 1 -->
+  <div class="panel" id="tab-mod1">
+    <div class="section-label">Módulo 1 · Fundamentos y automatizaciones</div>
+
+    <!-- TEMA 1 -->
+    <div class="tema-card" id="tema-mod1-0">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 01</span>
+        <span class="tema-title">Fundamentos conceptuales de n8n</span>
+        <span class="tema-duration">1.5 h</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="objetivo-strip">
+            <span class="obj-icon">🎯</span>
+            Establecer una base conceptual sólida que permita comprender qué es n8n, para qué se utiliza y cómo se estructura un flujo de automatización.
+          </div>
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Concepto de automatización de procesos y su aplicación práctica</div>
+                <div class="subtema">Qué es n8n como herramienta de automatización visual</div>
+                <div class="subtema">Tipos de problemas que resuelve n8n en contextos educativos y empresariales</div>
+                <div class="subtema">Diferencia entre automatización e integración de sistemas</div>
+                <div class="subtema">Casos reales simples narrados (educación y empresa)</div>
+                <div class="subtema">Alcances y limitaciones de n8n (qué no es n8n)</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Introducción al modelo mental del curso</div>
+              <div class="subtemas-grid">
+                <div class="subtema">n8n como sistema de bloques (analogía LEGO)</div>
+                <div class="subtema">Nodo como pieza funcional</div>
+                <div class="subtema">Workflow como proceso completo</div>
+                <div class="subtema">Conexiones como flujo de información</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Estructura general de un flujo</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Trigger como elemento que inicia el proceso</div>
+                <div class="subtema">Cerebro como lógica de decisión</div>
+                <div class="subtema">Acción como resultado del flujo</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEMA 2 -->
+    <div class="tema-card" id="tema-mod1-1">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 02</span>
+        <span class="tema-title">Primer contacto operativo con n8n Cloud</span>
+        <span class="tema-duration">3 h</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="objetivo-strip">
+            <span class="obj-icon">🎯</span>
+            Crear cuenta en n8n Cloud, conocer la interfaz y construir el primer workflow funcional, aprendiendo a organizar y preservar el trabajo desde el inicio.
+          </div>
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">n8n Cloud como entorno de trabajo del curso</div>
+                <div class="subtema">Relación entre el modelo LEGO y la interfaz real</div>
+                <div class="subtema">Concepto práctico de workflow y nodo</div>
+                <div class="subtema">Ejecución manual de flujos</div>
+                <div class="subtema">Importancia del guardado y la organización temprana</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 1 · Acceso y familiarización con la plataforma</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Creación de cuenta en n8n Cloud (plan Free)</div>
+                <div class="subtema">Acceso al workspace</div>
+                <div class="subtema">Recorrido por la interfaz</div>
+                <div class="subtema">Identificación de áreas principales (editor, workflows, ejecuciones)</div>
+                <div class="subtema">Creación de un workflow vacío</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 2 · Construcción del primer workflow funcional</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Creación de un nuevo workflow</div>
+                <div class="subtema">Uso del Manual Trigger como disparador</div>
+                <div class="subtema">Uso de un nodo de acción simple (Set Node)</div>
+                <div class="subtema">Conexión de nodos y flujo de información</div>
+                <div class="subtema">Guardado correcto del workflow</div>
+                <div class="subtema">Ejecución manual del flujo</div>
+                <div class="subtema">Visualización de los datos de salida</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 3 · Organización y preservación del trabajo</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Convenciones de nombres de workflows</div>
+                <div class="subtema">Organización inicial por carpetas</div>
+                <div class="subtema">Versionado manual (v1, v2)</div>
+                <div class="subtema">Exportación del workflow en formato JSON</div>
+                <div class="subtema">Importación del workflow en otra cuenta o espacio</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEMA 3 -->
+    <div class="tema-card" id="tema-mod1-2">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 03</span>
+        <span class="tema-title">Triggers y eventos reales</span>
+        <span class="tema-duration">2 h</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="objetivo-strip">
+            <span class="obj-icon">🎯</span>
+            Aprender a automatizar la ejecución de flujos comprendiendo cómo y cuándo se inician mediante eventos reales.
+          </div>
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">El Trigger como elemento que inicia un flujo</div>
+                <div class="subtema">Diferencia entre ejecución manual y automática</div>
+                <div class="subtema">Concepto de evento dentro de un proceso automatizado</div>
+                <div class="subtema">Tipos de triggers en n8n: Manual, Basados en tiempo (Cron), Basados en eventos externos (Webhook)</div>
+                <div class="subtema">Criterios para seleccionar el trigger adecuado según el caso de uso</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 1 · Comparación de ejecución manual y automática</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Uso del Manual Trigger como referencia</div>
+                <div class="subtema">Comparación con triggers automáticos</div>
+                <div class="subtema">Observación del comportamiento del flujo</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 2 · Triggers basados en tiempo (Cron)</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Creación de un trigger tipo Cron</div>
+                <div class="subtema">Configuración de ejecuciones programadas</div>
+                <div class="subtema">Simulación de tareas recurrentes</div>
+                <div class="subtema">Verificación de ejecuciones automáticas en el historial</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 3 · Triggers basados en eventos externos (Formulario)</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Creación de un Webhook / Formulario en n8n</div>
+                <div class="subtema">Recepción de datos desde una fuente externa (navegador o herramienta de prueba)</div>
+                <div class="subtema">Visualización de datos recibidos</div>
+                <div class="subtema">Confirmación de la ejecución automática del flujo</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEMA 4 -->
+    <div class="tema-card" id="tema-mod1-3">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 04</span>
+        <span class="tema-title">Manejo de datos en n8n</span>
+        <span class="tema-duration">1 h 45 m</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="objetivo-strip">
+            <span class="obj-icon">🎯</span>
+            Comprender cómo viaja la información dentro de un workflow, cómo se estructura y cómo se transforma para que el cerebro pueda tomar decisiones correctas.
+          </div>
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Qué son los datos dentro de n8n</div>
+                <div class="subtema">Concepto de ítem como unidad de información</div>
+                <div class="subtema">Campos y valores</div>
+                <div class="subtema">Diferencia entre dato individual y colección de datos</div>
+                <div class="subtema">Relación entre datos → lógica → acción</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 1 · Visualización y comprensión de datos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Inspección de datos de entrada y salida</div>
+                <div class="subtema">Identificación de ítems y campos</div>
+                <div class="subtema">Lectura visual de la información entre nodos</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 2 · Transformación de datos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Uso del Set Node para modificar información</div>
+                <div class="subtema">Creación, eliminación y renombrado de campos</div>
+                <div class="subtema">Introducción a expressions simples</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 3 · Preparación de datos para decisiones</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Ajuste de datos antes de un IF</div>
+                <div class="subtema">Normalización de valores</div>
+                <div class="subtema">Preparación de información para acciones posteriores</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEMA 5 -->
+    <div class="tema-card" id="tema-mod1-4">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 05</span>
+        <span class="tema-title">Errores, debugging y buenas prácticas</span>
+        <span class="tema-duration">1 h 45 m</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="objetivo-strip">
+            <span class="obj-icon">🎯</span>
+            Desarrollar la capacidad de analizar, entender y corregir errores, usando n8n de forma autónoma y sin frustración.
+          </div>
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Qué es un error en un workflow</div>
+                <div class="subtema">Tipos de errores más comunes</div>
+                <div class="subtema">Importancia del debugging en automatización</div>
+                <div class="subtema">Concepto de ejecución fallida</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 1 · Identificación de errores</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Revisión del historial de ejecuciones</div>
+                <div class="subtema">Lectura de mensajes de error</div>
+                <div class="subtema">Identificación del nodo problemático</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 2 · Corrección guiada</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Ajuste de configuraciones</div>
+                <div class="subtema">Corrección de datos</div>
+                <div class="subtema">Nueva ejecución del flujo</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 3 · Buenas prácticas</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Organización del workflow</div>
+                <div class="subtema">Validaciones básicas</div>
+                <div class="subtema">Prevención de errores futuros</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEMA 6 -->
+    <div class="tema-card" id="tema-mod1-5">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 06</span>
+        <span class="tema-title">Integraciones más comunes</span>
+        <span class="tema-duration">1.5 h</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="objetivo-strip">
+            <span class="obj-icon">🎯</span>
+            Aprender a conectar n8n con herramientas externas reales, entendiendo el flujo de información entre sistemas.
+          </div>
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Qué es una integración</div>
+                <div class="subtema">Qué son las credenciales y por qué se usan</div>
+                <div class="subtema">Flujo de datos entre plataformas</div>
+                <div class="subtema">Rol de n8n como intermediario</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 1 · Integración con correo electrónico</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Recepción de información desde email</div>
+                <div class="subtema">Envío de notificaciones automáticas</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 2 · Integración con hojas de cálculo</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Registro automático de información</div>
+                <div class="subtema">Lectura de datos existentes</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 3 · Webhook como entrada universal</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Uso del Webhook para simular sistemas externos</div>
+                <div class="subtema">Recepción de datos estructurados</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEMA 7 -->
+    <div class="tema-card" id="tema-mod1-6">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 07</span>
+        <span class="tema-title">Automatizaciones intermedias reales</span>
+        <span class="tema-duration">1.5 h</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="objetivo-strip">
+            <span class="obj-icon">🎯</span>
+            Construir procesos completos, con múltiples decisiones y acciones encadenadas.
+          </div>
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Qué es un flujo end-to-end</div>
+                <div class="subtema">Encadenamiento de lógica</div>
+                <div class="subtema">Reutilización de procesos</div>
+                <div class="subtema">Sub-workflows (visión conceptual)</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 1 · Diseño del proceso</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Análisis del problema</div>
+                <div class="subtema">Definición de pasos</div>
+                <div class="subtema">Diagrama lógico Trigger → Cerebro → Acción</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 2 · Construcción del flujo completo</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Implementación del proceso</div>
+                <div class="subtema">Pruebas del flujo completo</div>
+                <div class="subtema">Ajustes finales</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /mod1 -->
+
+  <!-- MÓDULO 2 -->
+  <div class="panel" id="tab-mod2">
+    <div class="section-label">Módulo 2 · Agentes, integraciones avanzadas y proyectos</div>
+
+    <!-- TEMA 8 -->
+    <div class="tema-card" id="tema-mod2-0">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 08</span>
+        <span class="tema-title">Introducción a agentes (reglas e IA)</span>
+        <span class="tema-duration">1.5 h</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="objetivo-strip">
+            <span class="obj-icon">🎯</span>
+            Introducir el concepto de Cerebro inteligente, capaz de interpretar información y tomar decisiones complejas.
+          </div>
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Qué es un agente</div>
+                <div class="subtema">Diferencia entre reglas fijas e IA</div>
+                <div class="subtema">Casos donde usar cada enfoque</div>
+                <div class="subtema">Flujos conversacionales</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 1 · Agente basado en reglas</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Clasificación de mensajes</div>
+                <div class="subtema">Toma de decisiones con IF / Switch</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 2 · Agente con IA (conceptual / opcional)</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Interpretación de intención</div>
+                <div class="subtema">Respuesta automatizada</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEMA 9 -->
+    <div class="tema-card" id="tema-mod2-1">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 09</span>
+        <span class="tema-title">Integración con WhatsApp / Telegram / Monday</span>
+        <span class="tema-duration">1.5 h</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="objetivo-strip">
+            <span class="obj-icon">🎯</span>
+            Aplicar el patrón completo conversacional y de gestión, conectando mensajería con tareas.
+          </div>
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Automatización conversacional</div>
+                <div class="subtema">Gestión automática de tareas</div>
+                <div class="subtema">Normalización de mensajes entrantes</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 1 · Entrada de mensajes</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Recepción de mensajes (real o simulado)</div>
+                <div class="subtema">Normalización de datos</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 2 · Procesamiento del mensaje</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Clasificación por tipo o intención</div>
+                <div class="subtema">Priorización</div>
+              </div>
+            </div>
+            <div class="division-group">
+              <div class="division-title">Parte 3 · Acción de gestión</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Creación o actualización de tareas en Monday</div>
+                <div class="subtema">Respuesta automática al usuario</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEMA 10: Proyectos finales -->
+    <div class="tema-card" id="tema-mod2-2">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 10</span>
+        <span class="tema-title">Proyectos finales</span>
+        <span class="tema-duration">2 h</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="body-content" style="padding-bottom:4px;">
+            <div class="division-title" style="margin-bottom:16px;">Dos proyectos integradores que consolidan todo lo aprendido</div>
+          </div>
+          <div class="project-cards">
+            <div class="project-card">
+              <span class="project-num">01</span>
+              <h4>Asistente Docente de Gestión de Solicitudes Académicas</h4>
+              <p>Flujo completo para recibir, clasificar y responder solicitudes de estudiantes de forma automatizada.</p>
+            </div>
+            <div class="project-card">
+              <span class="project-num">02</span>
+              <h4>Asistente Académico de Seguimiento y Recordatorios</h4>
+              <p>Sistema automatizado para rastrear pendientes, enviar recordatorios y gestionar seguimiento académico.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEMA 11 -->
+    <div class="tema-card" id="tema-mod2-3">
+      <div class="tema-header" onclick="toggleTema(this)">
+        <span class="tema-num">Tema 11</span>
+        <span class="tema-title">Seguridad, credenciales y buenas prácticas</span>
+        <span class="tema-duration">40 min</span>
+        <span class="tema-arrow">▾</span>
+      </div>
+      <div class="tema-body">
+        <div class="tema-body-inner">
+          <div class="body-content">
+            <div class="division-group">
+              <div class="division-title">Contenidos teóricos</div>
+              <div class="subtemas-grid">
+                <div class="subtema">Gestión segura de credenciales</div>
+                <div class="subtema">Riesgos comunes en automatización</div>
+                <div class="subtema">Buenas prácticas aplicadas a flujos existentes</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /mod2 -->
+
+</div><!-- /main -->
+
+<script>
+  /* ── Tab switching ── */
+  function showTab(id) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    event.currentTarget.classList.add('active');
+  }
+
+  /* ── Accordion ── */
+  function toggleTema(header) {
+    const card = header.closest('.tema-card');
+    card.classList.toggle('open');
+  }
+
+
+  /* ── Entrance animation ── */
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(16px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .tema-card { animation: fadeUp 0.4s ease both; }
+    ${[...Array(12)].map((_,i) => `.tema-card:nth-child(${i+1}){ animation-delay:${i*0.06}s; }`).join('\n')}
+  `;
+  document.head.appendChild(style);
+</script>
+</body>
+</html>
